@@ -1,35 +1,35 @@
-	if library.flags["rage_pen"] then
-										local Hits = {}
-										local EHit, Hit, Pos
-										
-										local Ray1 = Ray.new(Origin, (Hitbox.Position  - Origin).unit * (Hitbox.Position - Origin).magnitude)
-										repeat
-											Hit, Pos = workspace:FindPartOnRayWithIgnoreList(Ray1, IG2, false, true)
-											if Hit ~= nil and Hit.Parent ~= nil then
-												if Hit and Multipliers[Hit.Name] ~= nil then
-													EHit = Hit
-												else
-													table.insert(IG2, Hit)
-													table.insert(Hits, {["Position"] = Pos,["Hit"] = Hit})
-												end
-											end
-										until EHit ~= nil or #Hits >= 4 or Hit == nil
+if library.flags["rage_pen"] then
+    local Hits = {}
+    local EHit, Hit, Pos
+    
+    local Ray1 = Ray.new(Origin, (Hitbox.Position  - Origin).unit * (Hitbox.Position - Origin).magnitude)
+    repeat
+        Hit, Pos = workspace:FindPartOnRayWithIgnoreList(Ray1, IG2, false, true)
+        if Hit ~= nil and Hit.Parent ~= nil then
+            if Hit and Multipliers[Hit.Name] ~= nil then
+                EHit = Hit
+            else
+                table.insert(IG2, Hit)
+                table.insert(Hits, {["Position"] = Pos,["Hit"] = Hit})
+            end
+        end
+    until EHit ~= nil or #Hits >= 4 or Hit == nil
 
-										if EHit ~= nil and Multipliers[EHit.Name] ~= nil and #Hits <= 4 then
-											if #Hits == 0 then
-												local Damage = Client.gun.DMG.Value * Multipliers[EHit.Name]
-												if Player:FindFirstChild("Kevlar") then
-													if string.find(EHit.Name, "Head") then
-														if Player:FindFirstChild("Helmet") then
-															Damage = (Damage / 100) * Client.gun.ArmorPenetration.Value
-														end
-													else
-														Damage = (Damage / 100) * Client.gun.ArmorPenetration.Value
-													end
-												end
-												Damage = Damage * (Client.gun.RangeModifier.Value/100 ^ ((Origin - EHit.Position).Magnitude/500))/100
-												if Damage >= library.flags["rage_damage"] then
-													RTar = EHit
-													if not library.flags["rage_silent"] then
-														Camera.CFrame = CFrame.new(Camera.CFrame.Position, Hit.Position)
-													end
+    if EHit ~= nil and Multipliers[EHit.Name] ~= nil and #Hits <= 4 then
+        if #Hits == 0 then
+            local Damage = Client.gun.DMG.Value * Multipliers[EHit.Name]
+            if Player:FindFirstChild("Kevlar") then
+                if string.find(EHit.Name, "Head") then
+                    if Player:FindFirstChild("Helmet") then
+                        Damage = (Damage / 100) * Client.gun.ArmorPenetration.Value
+                    end
+                else
+                    Damage = (Damage / 100) * Client.gun.ArmorPenetration.Value
+                end
+            end
+            Damage = Damage * (Client.gun.RangeModifier.Value/100 ^ ((Origin - EHit.Position).Magnitude/500))/100
+            if Damage >= library.flags["rage_damage"] then
+                RTar = EHit
+                if not library.flags["rage_silent"] then
+                    Camera.CFrame = CFrame.new(Camera.CFrame.Position, Hit.Position)
+                end
