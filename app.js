@@ -1,102 +1,443 @@
 (() => {
+  "use strict";
   const $ = id => document.getElementById(id);
-  if (!window.Chess) { $("coach-heading").textContent="Board library didn't load"; $("coach-text").textContent="Please refresh while connected to the internet."; return; }
-  const game = new Chess();
-  const symbols = {wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"};
-  let selected=null, legal=[], flipped=false, hintVisible=false, pendingPromotion=null, lastMove=null;
-  const files="abcdefgh";
-  const coach = (heading, text) => { $("coach-heading").textContent=heading; $("coach-text").textContent=text; };
-  const squareName=(r,c)=>files[c]+(8-r);
-  function render(){
-    const board=$("board"); board.innerHTML="";
-    const arr=game.board();
-    for(let vr=0;vr<8;vr++) for(let vc=0;vc<8;vc++){
-      const r=flipped?7-vr:vr, c=flipped?7-vc:vc, sq=squareName(r,c), p=arr[r][c];
-      const b=document.createElement("button"); b.className="square "+((r+c)%2?"dark":"light");
-      b.setAttribute("role","gridcell"); b.setAttribute("aria-label",sq+(p? " "+(p.color==="w"?"white ":"black ")+p.type:" empty"));
-      if(selected===sq)b.classList.add("selected");
-      if(legal.some(m=>m.to===sq))b.classList.add(p?"capture":"legal");
-      if(p){const span=document.createElement("span");span.className="piece "+(p.color==="w"?"white":"black");span.textContent=symbols[p.color+p.type];b.append(span);}
-      if((!flipped&&vr===7)|| (flipped&&vr===0)){const coord=document.createElement("span");coord.className="coord";coord.textContent=files[c];b.append(coord);}
-      if((!flipped&&vc===0)||(flipped&&vc===7)){const coord=document.createElement("span");coord.className="coord";coord.style.left="auto";coord.style.right="4px";coord.style.top="auto";coord.style.bottom="3px";coord.textContent=8-r;b.append(coord);}
-      b.addEventListener("click",()=>tap(sq));board.append(b);
-    }
-    $("turn-label").textContent=game.turn()==="w"?"White":"Black";
-    $("position-label").textContent=game.history().length?game.history().length+" ply played":"Starting position";
-    $("move-count").textContent=game.history().length+" half-moves";
-    const hist=game.history(); $("move-list").innerHTML="";
-    if(!hist.length){const li=document.createElement("li");li.className="empty";li.textContent="Your moves will appear here."; $("move-list").append(li);}
-    hist.forEach((m,i)=>{if(i%2===0){const li=document.createElement("li");li.textContent=(Math.floor(i/2)+1)+". "+m;$("move-list").append(li);}else{$("move-list").lastChild.textContent+="  "+m;}});
+  if (!window.Chess) {
+    $("coach-heading").textContent = "The chess rules library did not load";
+    $("coach-text").textContent = "Check your internet connection and refresh the page.";
+    return;
   }
-  function tap(sq){
-    if(game.game_over())return;
-    const piece=game.get(sq);
-    if(selected && legal.some(m=>m.to===sq)){
-      const move=legal.find(m=>m.to===sq);
-      if(move.flags.includes("p")){pendingPromotion={from:selected,to:sq};$("promotion").classList.remove("hidden");return;}
-      play(selected,sq);return;
+
+  const openings = [
+    {
+      id:"italian", name:"Italian Game", idea:"Develop quickly, fight for the centre, and aim the bishop at the sensitive f7-square.",
+      moves:[
+        ["e2e4","Take space in the centre and open lines for your queen and bishop."],
+        ["e7e5","Black contests the centre symmetrically."],
+        ["g1f3","Develop the knight and attack the e5-pawn."],
+        ["b8c6","Defend e5 and develop a knight toward the centre."],
+        ["f1c4","The Italian bishop looks toward f7, a natural early target."],
+        ["f8c5","Black mirrors the development and puts pressure on the centre."],
+        ["c2c3","Support the d4 advance and prepare a stronger central pawn presence."],
+        ["g8f6","Develop while attacking the e4-pawn."],
+        ["d2d3","Support the centre and open the dark-squared bishop."]
+      ]
+    },
+    {
+      id:"queens", name:"Queen's Gambit", idea:"Offer the c-pawn to build a strong centre and develop smoothly.",
+      moves:[
+        ["d2d4","Claim central space and open the dark-squared bishop."],
+        ["d7d5","Black stakes a claim in the centre."],
+        ["c2c4","Challenge the d5-pawn. This is the Queen's Gambit offer."],
+        ["e7e6","Black supports the centre and opens the light-squared bishop."],
+        ["b1c3","Develop a knight and increase pressure on d5."],
+        ["g8f6","Develop and contest the central squares."],
+        ["c1g5","Pin the f6-knight to the queen on d8."],
+        ["b8d7","Develop while adding support to the centre."],
+        ["e2e3","Strengthen d4 and prepare to develop the other bishop."],
+        ["f8e7","Break the pin and prepare to castle."]
+      ]
+    },
+    {
+      id:"sicilian", name:"Sicilian Defence", idea:"Black challenges White's e4-pawn from the side, creating an unbalanced fight for the centre.",
+      moves:[
+        ["e2e4","White takes central space with the king's pawn."],
+        ["c7c5","The Sicilian challenges d4 from the c-file instead of mirroring e5."],
+        ["g1f3","Develop and prepare to occupy the centre with d4."],
+        ["d7d6","Support the c5-pawn and control e5."],
+        ["d2d4","White challenges the centre immediately."],
+        ["c5d4","Black captures the d4-pawn and opens the c-file."],
+        ["f3d4","White recaptures with a developed knight."],
+        ["g8f6","Black develops and attacks the e4-pawn."],
+        ["b1c3","White supports e4 and develops another piece."]
+      ]
+    },
+    {
+      id:"ruy", name:"Ruy Lopez", idea:"Pressure the knight that supports e5, develop calmly, and prepare to castle.",
+      moves:[
+        ["e2e4","Claim the centre and open lines for development."],
+        ["e7e5","Black contests the centre."],
+        ["g1f3","Attack e5 while developing."],
+        ["b8c6","Defend e5 and develop."],
+        ["f1b5","The bishop pressures the knight that supports the e5-pawn."],
+        ["a7a6","Ask the bishop to make a decision."],
+        ["b5a4","Keep the bishop active on the diagonal."],
+        ["g8f6","Develop and add pressure to e4."],
+        ["e1g1","Castle to safety and connect the rook."],
+        ["f8e7","Develop, prepare to castle, and keep the centre solid."],
+        ["d2d3","Support the centre and open the c1-bishop."],
+        ["b7b5","Gain space on the queenside and challenge the bishop."],
+        ["a4b3","Retreat the bishop to a useful diagonal."],
+        ["d7d6","Support the centre and prepare further development."]
+      ]
+    },
+    {
+      id:"french", name:"French Defence", idea:"Black challenges White's centre with ...d5 and creates a strategic pawn structure.",
+      moves:[
+        ["e2e4","White claims central space."],
+        ["e7e6","The French prepares to challenge the centre with ...d5."],
+        ["d2d4","White builds a strong two-pawn centre."],
+        ["d7d5","Black strikes at e4 immediately."],
+        ["b1c3","Defend e4 and develop a knight."],
+        ["g8f6","Develop and increase pressure on e4."],
+        ["e4e5","Gain space and ask the knight to choose a square."],
+        ["f6d7","Retreat the knight to a flexible square."],
+        ["f2f4","Support the advanced e5-pawn and hold space."],
+        ["c7c5","Black attacks the base of White's pawn chain."]
+      ]
     }
-    if(piece && piece.color===game.turn()){selected=sq;legal=game.moves({square:sq,verbose:true});}
-    else {selected=null;legal=[];}
+  ];
+
+  let opening = openings[0], game = new Chess(), playerColor = "w", mode = "study";
+  let stepIndex = 0, selected = null, legal = [], flipped = false, hintSquare = null;
+  let lastMove = null, pendingPromotion = null, engineMoves = [], engineRequestId = 0;
+
+  function parseUci(uci) {
+    return {from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci.length>4?uci[4]:"q"};
+  }
+  function prepareLines() {
+    openings.forEach(item => {
+      const test = new Chess();
+      item.prepared = [];
+      item.moves.forEach(pair => {
+        const uci = pair[0], parsed = parseUci(uci);
+        const legalMove = test.moves({verbose:true}).find(m => m.from === parsed.from && m.to === parsed.to && (!parsed.promotion || m.promotion === parsed.promotion));
+        if (!legalMove) throw new Error("Invalid lesson move " + uci + " in " + item.name);
+        const made = test.move({from:parsed.from,to:parsed.to,promotion:parsed.promotion});
+        if (!made) throw new Error("Could not apply lesson move " + uci + " in " + item.name);
+        item.prepared.push({uci:uci,san:made.san,explanation:pair[1],color:made.color});
+      });
+    });
+  }
+  prepareLines();
+
+  function setCoach(title, text, isError) {
+    $("coach-heading").textContent = title;
+    $("coach-text").textContent = text;
+    $("feedback").textContent = text;
+    $("feedback").classList.toggle("error", !!isError);
+  }
+  function moveLabel(index) {
+    const m = opening.prepared[index];
+    const number = Math.floor(index/2)+1;
+    return m.color === "w" ? number + ". " + m.san : number + "... " + m.san;
+  }
+  function renderLine() {
+    const list = $("line-view");
+    list.innerHTML = "";
+    opening.prepared.forEach((m,i) => {
+      const li = document.createElement("li");
+      if (i === stepIndex && mode === "study") li.classList.add("active");
+      const b = document.createElement("b");
+      b.textContent = moveLabel(i);
+      const span = document.createElement("span");
+      span.textContent = m.explanation;
+      li.append(b,span);
+      list.append(li);
+    });
+  }
+  function squareDisplay(sq) {
+    const file = "abcdefgh".indexOf(sq[0]), row = 8-Number(sq[1]);
+    return {x:(flipped?7-file:file)+0.5,y:(flipped?7-row:row)+0.5};
+  }
+  function renderArrows() {
+    const svg = $("arrow-layer");
+    svg.innerHTML = "";
+    if (mode !== "study") return;
+    const arrows = [];
+    if (stepIndex < opening.prepared.length) {
+      const p = parseUci(opening.prepared[stepIndex].uci);
+      arrows.push({from:p.from,to:p.to,color:"#f2bd66",width:0.085});
+    }
+    const palette = ["#6ed8b3","#87adff","#d59bea"];
+    engineMoves.forEach((m,i) => {
+      if (i < 3 && !arrows.some(a => a.from === m.from && a.to === m.to)) arrows.push({from:m.from,to:m.to,color:palette[i],width:0.065});
+    });
+    let defs = "<defs>";
+    arrows.forEach((a,i) => {
+      defs += '<marker id="arrowhead' + i + '" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L5 2.5 L0 5 z" fill="' + a.color + '"/></marker>';
+    });
+    defs += "</defs>";
+    let markup = defs;
+    arrows.forEach((a,i) => {
+      const s = squareDisplay(a.from), t = squareDisplay(a.to);
+      markup += '<line x1="' + s.x + '" y1="' + s.y + '" x2="' + t.x + '" y2="' + t.y + '" stroke="' + a.color + '" stroke-width="' + a.width + '" stroke-linecap="round" opacity=".92" marker-end="url(#arrowhead' + i + ')"/>';
+    });
+    svg.innerHTML = markup;
+  }
+  function renderEngineList() {
+    const list = $("engine-lines");
+    list.innerHTML = "";
+    if (!engineMoves.length) {
+      const li = document.createElement("li");
+      li.className = "engine-empty";
+      li.textContent = $("engine-status").textContent.indexOf("Looking") === 0 ? "Looking for a cached engine evaluation…" : "No cached engine candidates for this exact position. The lesson move is still shown with an arrow.";
+      list.append(li);
+      return;
+    }
+    engineMoves.forEach(m => {
+      const li = document.createElement("li");
+      li.textContent = m.san + (m.score ? " · " + m.score : "");
+      list.append(li);
+    });
+  }
+  function render() {
+    const board = $("board"), matrix = game.board();
+    board.innerHTML = "";
+    for (let vr=0; vr<8; vr++) for (let vc=0; vc<8; vc++) {
+      const r = flipped ? 7-vr : vr, c = flipped ? 7-vc : vc;
+      const sq = "abcdefgh"[c] + (8-r), piece = matrix[r][c];
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "square " + ((r+c)%2 ? "dark" : "light");
+      b.setAttribute("role","gridcell");
+      b.setAttribute("aria-label",sq + (piece ? " " + (piece.color==="w"?"white ":"black ") + piece.type : " empty"));
+      b.disabled = mode === "study" || game.turn() !== playerColor || stepIndex >= opening.prepared.length;
+      if (selected === sq) b.classList.add("selected");
+      if (hintSquare === sq) b.classList.add("hint-source");
+      if (lastMove && lastMove.from === sq) b.classList.add("last-from");
+      if (lastMove && lastMove.to === sq) b.classList.add("last-to");
+      if (piece) {
+        const span = document.createElement("span");
+        span.className = "piece " + (piece.color==="w"?"white":"black");
+        span.textContent = ({wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"})[piece.color+piece.type];
+        b.append(span);
+      }
+      if ((!flipped && vc===0) || (flipped && vc===7)) {
+        const rank = document.createElement("span"); rank.className = "coord"; rank.textContent = String(8-r); b.append(rank);
+      }
+      if ((!flipped && vr===7) || (flipped && vr===0)) {
+        const file = document.createElement("span"); file.className = "coord file"; file.textContent = "abcdefgh"[c]; b.append(file);
+      }
+      b.addEventListener("click",() => tapSquare(sq));
+      board.append(b);
+    }
+    $("turn-label").textContent = mode === "study"
+      ? (stepIndex >= opening.prepared.length ? "Line shown · review or practise" : "Study position · " + (game.turn()==="w"?"White":"Black") + " to move")
+      : (stepIndex >= opening.prepared.length ? "Lesson complete" : game.turn()===playerColor ? "Your move · " + (playerColor==="w"?"White":"Black") : "Coach is moving…");
+    $("mode-label").textContent = mode === "study" ? "STUDY MODE" : "PRACTICE MODE";
+    $("mode-chip").textContent = mode.toUpperCase();
+    $("position-label").textContent = mode === "study" ? "Move " + stepIndex + " of " + opening.prepared.length : "Practice · " + stepIndex + " / " + opening.prepared.length + " plies";
+    $("progress-text").textContent = (mode === "study" ? "Study step " : "Practice · ") + stepIndex + " of " + opening.prepared.length;
+    $("progress-fill").style.width = (stepIndex/opening.prepared.length*100) + "%";
+    $("back-btn").disabled = mode !== "study" || stepIndex === 0;
+    $("next-btn").classList.toggle("hidden",mode !== "study");
+    $("next-btn").disabled = stepIndex >= opening.prepared.length;
+    $("hint-btn").classList.toggle("hidden",mode !== "practice");
+    $("restart-btn").textContent = mode === "study" ? "Restart line" : "Restart attempt";
+    $("review-btn").classList.toggle("hidden",mode !== "practice");
+    $("line-card").classList.toggle("hidden",mode !== "study");
+    $("engine-box").classList.toggle("hidden",mode !== "study");
+    $("hint-box").classList.toggle("hidden",mode !== "practice");
+    $("opening-idea").textContent = opening.idea;
+    renderArrows();
+    if (mode === "study") renderLine();
+  }
+  function startStudy() {
+    const selectedId = $("opening-select").value;
+    opening = openings.find(o => o.id === selectedId) || openings[0];
+    playerColor = $("color-select").value;
+    flipped = playerColor === "b";
+    game = new Chess();
+    mode = "study";
+    stepIndex = 0; selected = null; legal = []; hintSquare = null; lastMove = null; pendingPromotion = null; engineMoves = [];
+    $("hint-box").classList.add("hidden");
+    $("engine-status").textContent = "Cloud lookup ready";
+    $("coach-subtitle").textContent = "Follow the line before trying it alone.";
+    setCoach("Start with the idea.", "Step through the moves. The gold arrow shows the lesson's next move; any available engine candidates appear in a different colour.", false);
+    $("opening-idea").textContent = opening.idea;
+    $("arrow-layer").innerHTML = "";
+    render();
+    refreshEngine();
+  }
+  function startPractice() {
+    playerColor = $("color-select").value;
+    opening = openings.find(o => o.id === $("opening-select").value) || openings[0];
+    flipped = playerColor === "b";
+    game = new Chess();
+    mode = "practice";
+    stepIndex = 0; selected = null; legal = []; hintSquare = null; lastMove = null; pendingPromotion = null; engineMoves = [];
+    $("coach-subtitle").textContent = "The line is hidden. Recall the moves yourself.";
+    $("hint-text").textContent = "Hint highlights only the piece you need to move — never the destination.";
+    setCoach("Your turn to recall.", playerColor === "w" ? "Play the first move from memory. The coach will answer as Black using the selected opening line." : "The coach will start as White. Watch the reply, then play Black's next move from memory.", false);
+    $("arrow-layer").innerHTML = "";
+    render();
+    if (game.turn() !== playerColor) window.setTimeout(playCoachMove,450);
+  }
+  function applyUci(uci) {
+    const p = parseUci(uci);
+    return game.move({from:p.from,to:p.to,promotion:p.promotion});
+  }
+  function nextStudy() {
+    if (mode !== "study" || stepIndex >= opening.prepared.length) return;
+    const m = opening.prepared[stepIndex], made = applyUci(m.uci);
+    if (!made) {
+      setCoach("Lesson line problem", "This move could not be played from the current position. Restart the line and try again.", true);
+      return;
+    }
+    lastMove = {from:made.from,to:made.to};
+    stepIndex++;
+    setCoach(moveLabel(stepIndex-1) + " — " + (made.color==="w"?"White":"Black"), m.explanation, false);
+    if (stepIndex >= opening.prepared.length) {
+      setCoach("That's the full line.", "You've seen every move. Now choose Practice from memory to play your colour against the coaching opponent without the move list or arrows.", false);
+    }
+    render();
+    refreshEngine();
+  }
+  function backStudy() {
+    if (mode !== "study" || stepIndex === 0) return;
+    const undone = game.undo();
+    if (undone) {
+      stepIndex--;
+      lastMove = null;
+      engineMoves = [];
+      setCoach("One move back.", "Look at the position again, then use Next move when you're ready.", false);
+      render();
+      refreshEngine();
+    }
+  }
+  function refreshEngine() {
+    const request = ++engineRequestId;
+    if (mode !== "study") return;
+    const fen = game.fen();
+    $("engine-status").textContent = "Looking for analysis…";
+    renderEngineList();
+    fetch("https://lichess.org/api/cloud-eval?fen=" + encodeURIComponent(fen) + "&multiPv=3", {headers:{Accept:"application/json"}})
+      .then(response => { if (!response.ok) throw new Error("No cloud evaluation"); return response.json(); })
+      .then(data => {
+        if (request !== engineRequestId || mode !== "study" || game.fen() !== fen) return;
+        const pvs = Array.isArray(data.pvs) ? data.pvs : [];
+        engineMoves = pvs.slice(0,3).map(pv => {
+          const uci = (pv.moves || "").split(" ")[0];
+          if (!uci || uci.length < 4) return null;
+          const p = parseUci(uci), candidate = game.moves({verbose:true}).find(m => m.from === p.from && m.to === p.to && (!p.promotion || m.promotion === p.promotion));
+          if (!candidate) return null;
+          const score = pv.cp != null ? ((pv.cp/100) > 0 ? "+" : "") + (pv.cp/100).toFixed(2) : pv.mate != null ? "mate " + pv.mate : "";
+          return {from:p.from,to:p.to,san:candidate.san,score:score};
+        }).filter(Boolean);
+        $("engine-status").textContent = engineMoves.length ? "Cached engine lines" : "No cached lines";
+        renderEngineList();
+        renderArrows();
+      })
+      .catch(() => {
+        if (request !== engineRequestId) return;
+        engineMoves = [];
+        $("engine-status").textContent = "Lesson arrow available";
+        renderEngineList();
+        renderArrows();
+      });
+  }
+  function tapSquare(sq) {
+    if (mode !== "practice" || game.turn() !== playerColor || stepIndex >= opening.prepared.length) return;
+    const piece = game.get(sq);
+    if (selected) {
+      const candidate = legal.find(m => m.to === sq);
+      if (candidate) {
+        if (candidate.flags.indexOf("p") !== -1) {
+          pendingPromotion = {from:selected,to:sq};
+          $("promotion").classList.remove("hidden");
+          return;
+        }
+        attemptMove(selected,sq,"q");
+        return;
+      }
+    }
+    if (piece && piece.color === playerColor) {
+      selected = sq;
+      legal = game.moves({square:sq,verbose:true});
+    } else {
+      selected = null;
+      legal = [];
+    }
     render();
   }
-  function play(from,to,promotion="q"){
-    const before=game.fen(); const mover=game.turn(); const piece=game.get(from); const sanMove=game.move({from,to,promotion});
-    if(!sanMove)return;
-    lastMove={before,move:sanMove}; selected=null;legal=[]; $("promotion").classList.add("hidden"); render();
-    explainMove(sanMove,piece,mover); askEngine();
-  }
-  document.querySelectorAll("[data-piece]").forEach(b=>b.addEventListener("click",()=>{if(pendingPromotion){const p=pendingPromotion;pendingPromotion=null;play(p.from,p.to,b.dataset.piece);}}));
-  $("promotion").addEventListener("click",e=>{if(e.target.id==="promotion"){$("promotion").classList.add("hidden");pendingPromotion=null;}});
-  function explainMove(m,piece,mover){
-    let title="Nice move."; let explanation="";
-    const names={p:"pawn",n:"knight",b:"bishop",r:"rook",q:"queen",k:"king"};
-    if(m.flags.includes("k")||m.flags.includes("q")){title="Your king is castled.";explanation="Castling moves your king to safety and brings a rook toward the centre. It's one of the most useful ways to protect your king.";}
-    else if(m.captured){title="You captured a piece.";explanation="You took your opponent's "+names[m.captured]+". Before capturing, it's always worth checking whether your own piece can be recaptured.";}
-    else if(piece.type==="p"&&["d4","e4","d5","e5"].includes(m.to)){title="You are fighting for the centre.";explanation="Central pawns influence important squares and make it easier for your other pieces to become active.";}
-    else if(piece.type==="n"||piece.type==="b"){title="You developed a piece.";explanation="Getting knights and bishops off their starting squares helps you control more squares and prepares you to castle.";}
-    else if(m.flags.includes("e")){title="En passant!";explanation="This special pawn capture is only possible immediately after an enemy pawn advances two squares past your pawn.";}
-    else {title="A move with a purpose.";explanation="Every move changes which squares your pieces control. Look for threats, undefended pieces, and ways to improve your least active piece.";}
-    if(m.san.includes("+")){title="Check!";explanation+=" You also gave check, so your opponent must deal with the attack on their king.";}
-    if(m.san.includes("#")){title="Checkmate!";explanation="The king is in check and has no legal escape. That's the end of the game — well played!";}
-    coach(title,explanation);
-    $("hint-text").textContent="Tap “Show hint” for a simple idea to look for in this position.";
-    $("engine-text").textContent="Checking for a strong continuation…";
-    if(game.in_checkmate()){$("engine-text").textContent="Game over: checkmate.";}
-    else if(game.in_draw()){$("engine-text").textContent="The game is drawn.";}
-  }
-  async function askEngine(){
-    if(game.game_over())return;
-    const fen=encodeURIComponent(game.fen());
-    $("engine-status").innerHTML="<i></i> Looking for analysis…";
-    try{
-      const res=await fetch("https://lichess.org/api/cloud-eval?fen="+fen+"&multiPv=2",{headers:{Accept:"application/json"}});
-      if(!res.ok)throw new Error("No cloud analysis for this position");
-      const data=await res.json();
-      if(data.pvs&&data.pvs.length){
-        const best=data.pvs[0].moves.split(" ")[0];
-        $("engine-text").textContent="Stockfish cloud analysis suggests "+best.slice(0,2)+" → "+best.slice(2,4)+". Evaluation: "+(data.pvs[0].cp!=null?(data.pvs[0].cp/100).toFixed(2)+" pawns": "mate in "+Math.abs(data.pvs[0].mate))+". This is a strong candidate, not the only move worth considering.";
-        $("engine-status").innerHTML="<i></i> Analysis found";
-      }else throw new Error("No lines returned");
-    }catch(e){
-      $("engine-text").textContent="No stored Stockfish analysis is available for this exact position. Keep learning the basics: check for checks, captures, and threats before choosing a move.";
-      $("engine-status").innerHTML="<i></i> Coach mode";
+  function attemptMove(from,to,promotion) {
+    const expected = opening.prepared[stepIndex];
+    const attempt = from + to + (promotion || "");
+    if (!expected || attempt !== expected.uci) {
+      selected = null; legal = [];
+      render();
+      setCoach("Not quite — try again.", "That move is legal, but it isn't the move in this opening line. The board has not changed. Try another move, or use Hint to highlight the piece that moves next.", true);
+      return;
     }
+    const made = game.move({from:from,to:to,promotion:promotion || "q"});
+    if (!made) return;
+    selected = null; legal = []; hintSquare = null; lastMove = {from:made.from,to:made.to}; stepIndex++;
+    $("hint-text").textContent = "Hint highlights only the piece you need to move — never the destination.";
+    if (stepIndex >= opening.prepared.length) {
+      render();
+      setCoach("Opening line mastered!", "You completed the whole line from memory. Restart to try again, or review the moves and explanations.", false);
+      return;
+    }
+    setCoach("Correct — " + made.san, expected.explanation, false);
+    render();
+    if (game.turn() !== playerColor) window.setTimeout(playCoachMove,550);
   }
-  $("hint-btn").addEventListener("click",()=>{
-    hintVisible=!hintVisible;
-    if(!hintVisible){$("hint-text").textContent="Tap “Show hint” for a simple idea to look for in this position."; $("hint-btn").textContent="Show hint";return;}
-    $("hint-btn").textContent="Hide hint";
-    const moves=game.moves({verbose:true});
-    if(game.game_over()){$("hint-text").textContent="The game is over. Start a new game to keep practising.";return;}
-    const checks=moves.filter(m=>m.san.includes("+"));
-    const captures=moves.filter(m=>m.captured);
-    if(checks.length)$("hint-text").textContent="Look at the checking moves first. A check forces your opponent to respond to the king's safety.";
-    else if(captures.length)$("hint-text").textContent="Check whether any captures are safe. Count what could take your piece back before you commit.";
-    else if(game.turn()==="w"||game.turn()==="b")$("hint-text").textContent="Try to develop a knight or bishop, or improve a piece that is still on its starting square. Avoid moving the same piece repeatedly without a reason.";
+  function playCoachMove() {
+    if (mode !== "practice" || stepIndex >= opening.prepared.length || game.turn() === playerColor) return;
+    const lesson = opening.prepared[stepIndex], made = applyUci(lesson.uci);
+    if (!made) {
+      setCoach("The coach couldn't continue.", "Restart this attempt to return to the beginning of the selected line.", true);
+      return;
+    }
+    lastMove = {from:made.from,to:made.to};
+    stepIndex++;
+    if (stepIndex >= opening.prepared.length) {
+      render();
+      setCoach("Opening line complete.", "You have reached the end of this training line. Review it or restart and practise it again.", false);
+      return;
+    }
+    setCoach("Coach plays " + made.san, lesson.explanation, false);
+    render();
+  }
+  function toggleHint() {
+    if (mode !== "practice" || stepIndex >= opening.prepared.length) return;
+    if (hintSquare) {
+      hintSquare = null;
+      $("hint-text").textContent = "Hint hidden. Try to remember which piece moves next.";
+      $("hint-btn").textContent = "Hint: show piece";
+    } else {
+      const expected = opening.prepared[stepIndex];
+      hintSquare = expected.uci.slice(0,2);
+      $("hint-text").textContent = "The highlighted piece is the one you need. Work out its destination yourself.";
+      $("hint-btn").textContent = "Hide hint";
+    }
+    render();
+  }
+  function restartCurrent() {
+    if (mode === "study") { startStudy(); return; }
+    startPractice();
+  }
+  function fillOpeningSelect() {
+    openings.forEach(o => {
+      const option = document.createElement("option");
+      option.value = o.id; option.textContent = o.name;
+      $("opening-select").append(option);
+    });
+    $("opening-select").value = opening.id;
+  }
+
+  $("study-btn").addEventListener("click",startStudy);
+  $("practice-btn").addEventListener("click",startPractice);
+  $("next-btn").addEventListener("click",nextStudy);
+  $("back-btn").addEventListener("click",backStudy);
+  $("hint-btn").addEventListener("click",toggleHint);
+  $("restart-btn").addEventListener("click",restartCurrent);
+  $("review-btn").addEventListener("click",startStudy);
+  $("flip-btn").addEventListener("click",() => {flipped = !flipped;render();});
+  $("opening-select").addEventListener("change",startStudy);
+  $("color-select").addEventListener("change",startStudy);
+  document.querySelectorAll("[data-piece]").forEach(button => button.addEventListener("click",() => {
+    if (!pendingPromotion) return;
+    const p = pendingPromotion; pendingPromotion = null;
+    $("promotion").classList.add("hidden");
+    attemptMove(p.from,p.to,button.dataset.piece);
+  }));
+  $("promotion").addEventListener("click",event => {
+    if (event.target.id === "promotion") {
+      $("promotion").classList.add("hidden"); pendingPromotion = null;
+    }
   });
-  $("undo-btn").addEventListener("click",()=>{if(game.history().length){game.undo();game.undo();selected=null;legal=[];render();coach("Move taken back.","Try a different idea. Look at the centre, your king's safety, and any pieces that might be under attack.");$("engine-text").textContent="Make another move to request an engine lookup."; $("engine-status").innerHTML="<i></i> Coach ready";}});
-  $("new-btn").addEventListener("click",()=>{game.reset();selected=null;legal=[];lastMove=null;render();coach("Fresh board, fresh ideas.","Start by moving a pawn toward the centre. Then develop your knights and bishops before bringing your queen out.");$("hint-text").textContent="Try clicking a white pawn, then a highlighted square.";$("engine-text").textContent="After a move, the coach will look for a strong continuation when an analysis is available.";$("engine-status").innerHTML="<i></i> Coach ready";});
-  $("flip-btn").addEventListener("click",()=>{flipped=!flipped;render();});
-  render();
+
+  fillOpeningSelect();
+  startStudy();
 })();
