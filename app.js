@@ -102,7 +102,7 @@
         const uci = pair[0], parsed = parseUci(uci);
         const legalMove = test.moves({verbose:true}).find(m => m.from === parsed.from && m.to === parsed.to && (!parsed.promotion || m.promotion === parsed.promotion));
         if (!legalMove) throw new Error("Invalid lesson move " + uci + " in " + item.name);
-        const made = test.move({from:parsed.from,to:parsed.to,promotion:parsed.promotion || "q"});
+        const candidateMove = {from:parsed.from,to:parsed.to}; if (parsed.promotion) candidateMove.promotion = parsed.promotion; const made = test.move(candidateMove);
         if (!made) throw new Error("Could not apply lesson move " + uci + " in " + item.name);
         item.prepared.push({uci:uci,san:made.san,explanation:pair[1],color:made.color});
       });
@@ -194,6 +194,7 @@
       b.disabled = mode === "study" || game.turn() !== playerColor || stepIndex >= opening.prepared.length;
       if (selected === sq) b.classList.add("selected");
       if (hintSquare === sq) b.classList.add("hint-source");
+      if (legal.some(m => m.to === sq)) b.classList.add(piece ? "capture" : "legal");
       if (lastMove && lastMove.from === sq) b.classList.add("last-from");
       if (lastMove && lastMove.to === sq) b.classList.add("last-to");
       if (piece) {
@@ -265,7 +266,7 @@
   }
   function applyUci(uci) {
     const p = parseUci(uci);
-    return game.move({from:p.from,to:p.to,promotion:p.promotion || "q"});
+    const move = {from:p.from,to:p.to}; if (p.promotion) move.promotion = p.promotion; return game.move(move);
   }
   function nextStudy() {
     if (mode !== "study" || stepIndex >= opening.prepared.length) return;
@@ -359,7 +360,7 @@
       setCoach("Not quite — try again.", "That move is legal, but it isn't the move in this opening line. The board has not changed. Try another move, or use Hint to highlight the piece that moves next.", true);
       return;
     }
-    const made = game.move({from:from,to:to,promotion:promotion || "q"});
+    const move = {from:from,to:to}; if (promotion) move.promotion = promotion; const made = game.move(move);
     if (!made) return;
     selected = null; legal = []; hintSquare = null; lastMove = {from:made.from,to:made.to}; stepIndex++;
     $("hint-text").textContent = "Hint highlights only the piece you need to move — never the destination.";
