@@ -207,7 +207,7 @@
         img.className = "piece";
         img.alt = (piece.color==="w"?"White ":"Black ") + ({k:"king",q:"queen",r:"rook",b:"bishop",n:"knight",p:"pawn"})[piece.type];
         img.draggable = false;
-        img.src = "https://lichess1.org/assets/piece/cburnett/" + piece.color + piece.type.toUpperCase() + ".svg";
+        img.src = "https://lichess1.org/assets/piece/alpha/" + piece.color + piece.type.toUpperCase() + ".svg";
         b.append(img);
       }
       if ((!flipped && vc===0) || (flipped && vc===7)) {
