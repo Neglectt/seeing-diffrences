@@ -1,36 +1,107 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#111827"><meta name="description" content="A friendly chess coach for learning, playing both sides, and understanding every move.">
-  <title>Chess Coach — Learn by playing</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#101820">
+  <meta name="description" content="Learn chess openings by studying a line, then practising it from memory against a coaching opponent.">
+  <title>Opening Lab — Chess Coach</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
   <script defer src="app.js"></script>
 </head>
 <body>
-<header class="topbar"><a class="brand" href="#"><span class="brand-mark">♞</span> Chess Coach</a><span class="level">BEGINNER FRIENDLY</span></header>
+<header class="topbar">
+  <a class="brand" href="#"><span class="brand-mark">♞</span><span>OPENING LAB</span></a>
+  <span class="top-note">A chess coach that teaches, then gets out of your way.</span>
+</header>
+
 <main class="shell">
-  <section class="intro"><div><p class="eyebrow">YOUR PERSONAL CHESS TUTOR</p><h1>Play smarter.<br><em>Understand why.</em></h1><p class="sub">Make a move, get a clear explanation, and learn one idea at a time. Play either colour — or both.</p></div><div class="streak"><span>♟</span><div><strong>One move at a time</strong><small>Hints without the jargon</small></div></div></section>
+  <section class="hero">
+    <div>
+      <p class="eyebrow">LEARN THE IDEA. REMEMBER THE MOVES.</p>
+      <h1>Study it.<br><em>Then own it.</em></h1>
+      <p class="hero-copy">Choose an opening and your colour. First follow the lesson with explanations and arrows. Then replay the line from memory against the coaching opponent.</p>
+    </div>
+    <div class="hero-stamp"><span>01</span><b>WATCH</b><i>→</i><span>02</span><b>RECALL</b><i>→</i><span>03</span><b>PLAY</b></div>
+  </section>
+
+  <section class="setup" aria-label="Lesson setup">
+    <label class="field"><span>OPENING TO LEARN</span><select id="opening-select"></select></label>
+    <label class="field"><span>PLAY AS</span><select id="color-select"><option value="w">White</option><option value="b">Black</option></select></label>
+    <div class="setup-buttons">
+      <button id="study-btn" class="btn btn-soft">Study line</button>
+      <button id="practice-btn" class="btn btn-primary">Practice from memory <span>↗</span></button>
+    </div>
+  </section>
+
   <section class="workspace">
     <div class="board-panel">
-      <div class="board-head"><div><span class="muted">TO MOVE</span><strong id="turn-label">White</strong></div><div class="engine-status" id="engine-status"><i></i> Coach ready</div></div>
-      <div id="board" class="board" role="grid" aria-label="Chess board"></div>
-      <div class="board-foot"><span id="position-label">Starting position</span><button id="flip-btn" class="quiet">↻ Flip board</button></div>
+      <div class="board-head">
+        <div><span class="overline">THE BOARD</span><strong id="turn-label">Study position · White to move</strong></div>
+        <div class="board-status"><i></i><span id="mode-label">STUDY MODE</span></div>
+      </div>
+      <div class="board-wrap">
+        <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+        <svg id="arrow-layer" class="arrow-layer" viewBox="0 0 8 8" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+      <div class="board-foot"><span id="position-label">Starting position</span><button id="flip-btn" class="text-control">↻ Flip board</button></div>
+      <div class="progress-row"><span id="progress-text">Study step 0 of 10</span><div class="progress-track"><i id="progress-fill"></i></div></div>
     </div>
+
     <aside class="coach-panel">
-      <div class="coach-title"><div class="coach-avatar">♞</div><div><strong>Your coach</strong><small>Here to help, not judge.</small></div></div>
-      <div class="coach-message"><span class="message-tag">MOVE EXPLANATION</span><h2 id="coach-heading">Let's play chess.</h2><p id="coach-text">Start by moving a pawn toward the centre. The four central squares are important because pieces placed there can influence more of the board.</p></div>
-      <div class="suggestion"><div class="suggestion-head"><span>COACH'S HINT</span><button id="hint-btn" class="text-btn">Show hint</button></div><p id="hint-text">Try clicking a white pawn, then a highlighted square.</p></div>
-      <div class="actions"><button id="undo-btn" class="secondary">↶ Undo</button><button id="new-btn" class="primary">New game</button></div>
-      <div class="engine-box"><div class="engine-heading"><span>ENGINE CHECK</span><span class="dot-label">Stockfish-powered lookup</span></div><p id="engine-text">After a move, the coach will look for a strong continuation when an analysis is available.</p></div>
+      <div class="coach-head"><div class="coach-avatar">♞</div><div><strong>Your opening coach</strong><small id="coach-subtitle">A move at a time. No judgement.</small></div><span id="mode-chip" class="mode-chip">STUDY</span></div>
+      <div class="coach-message">
+        <span class="overline">COACH NOTES</span>
+        <h2 id="coach-heading">Start with the idea.</h2>
+        <p id="coach-text">We'll walk through the opening together. Press Next move to see the next move, its arrow, and why it helps.</p>
+      </div>
+      <div class="key-idea"><span class="overline">OPENING IDEA</span><p id="opening-idea">Control the centre, develop your pieces, and get your king safe.</p></div>
+
+      <div id="engine-box" class="engine-box">
+        <div class="engine-head"><span class="overline">TOP ENGINE CANDIDATES</span><span id="engine-status">Cloud lookup ready</span></div>
+        <ol id="engine-lines"><li class="engine-empty">Study a position to look for available engine analysis.</li></ol>
+        <p class="engine-note">Arrows show available cloud-engine candidates. The lesson arrow marks the move in this opening's teaching line.</p>
+      </div>
+
+      <div id="hint-box" class="hint-box hidden">
+        <div class="engine-head"><span class="overline">NO-SPOILER HINT</span><span>Piece only</span></div>
+        <p id="hint-text">Hint highlights the piece you need. It will not show the destination square.</p>
+      </div>
+
+      <div class="coach-actions">
+        <button id="back-btn" class="btn btn-soft">← Back</button>
+        <button id="next-btn" class="btn btn-primary">Next move →</button>
+        <button id="hint-btn" class="btn btn-hint hidden">Hint: show piece</button>
+        <button id="restart-btn" class="btn btn-soft">Restart</button>
+        <button id="review-btn" class="btn btn-soft hidden">Review line</button>
+      </div>
+      <p id="feedback" class="feedback" aria-live="polite">In study mode, step through the line at your own pace.</p>
     </aside>
   </section>
-  <section class="lower">
-    <div class="moves-card"><div class="section-head"><h3>Move history</h3><span id="move-count">0 moves</span></div><ol id="move-list" class="move-list"><li class="empty">Your moves will appear here.</li></ol></div>
-    <div class="learn-card"><span class="message-tag">A BEGINNER TIP</span><h3>Three simple opening goals</h3><ul><li><b>Control the centre.</b> Aim at the middle squares.</li><li><b>Develop your pieces.</b> Bring knights and bishops into the game.</li><li><b>Keep your king safe.</b> Castling usually helps.</li></ul></div>
+
+  <section class="lower-grid">
+    <div id="line-card" class="info-card">
+      <div class="card-heading"><div><span class="overline">THE COMPLETE LINE</span><h3>Moves to remember</h3></div><span class="pill">STUDY MODE</span></div>
+      <ol id="line-view" class="line-view"></ol>
+    </div>
+    <div class="info-card idea-card">
+      <span class="overline">WHAT TO LOOK FOR</span>
+      <h3>Don't memorise blindly.</h3>
+      <p>Each move should solve a small problem: claim space, develop a piece, challenge the centre, or make your king safer. Learn the reason as well as the notation.</p>
+      <div class="mini-rule"><b>During practice</b><span>The full move list and engine arrows disappear. A wrong move is rejected, the board stays in place, and you can try again.</span></div>
+    </div>
   </section>
-  <footer>Made for curious players. Engine suggestions are guidance — learn the ideas, not just the moves.</footer>
+  <footer>Opening lines are guided lessons. In practice, the coach follows the opposing moves in the selected line; once the line is complete, the lesson ends.</footer>
 </main>
-<div id="promotion" class="modal hidden"><div class="modal-card"><h3>Promote your pawn</h3><p>Choose a piece:</p><div class="promotion-options"><button data-piece="q">♕ Queen</button><button data-piece="r">♖ Rook</button><button data-piece="b">♗ Bishop</button><button data-piece="n">♘ Knight</button></div></div></div>
-</body></html>
+
+<div id="promotion" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="promotion-title">
+  <div class="modal-card"><h3 id="promotion-title">Choose a promotion</h3><p>Which piece should your pawn become?</p><div class="promotion-options">
+    <button data-piece="q">♕ Queen</button><button data-piece="r">♖ Rook</button><button data-piece="b">♗ Bishop</button><button data-piece="n">♘ Knight</button>
+  </div></div>
+</div>
+</body>
+</html>
