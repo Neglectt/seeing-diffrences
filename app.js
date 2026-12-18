@@ -156,7 +156,7 @@
     }
     let defs = "<defs>";
     arrows.forEach((a,i) => {
-      defs += '<marker id="arrowhead' + i + '" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L5 2.5 L0 5 z" fill="' + a.color + '"/></marker>';
+      defs += '<marker id="arrowhead' + i + '" viewBox="0 0 10 10" markerWidth="0.22" markerHeight="0.22" refX="9" refY="5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L10 5 L0 10 z" fill="' + a.color + '"/></marker>';
     });
     defs += "</defs>";
     let markup = defs;
@@ -207,7 +207,7 @@
         img.className = "piece";
         img.alt = (piece.color==="w"?"White ":"Black ") + ({k:"king",q:"queen",r:"rook",b:"bishop",n:"knight",p:"pawn"})[piece.type];
         img.draggable = false;
-        img.src = "https://chessboardjs.com/img/chesspieces/wikipedia/" + piece.color + piece.type.toUpperCase() + ".png";
+        img.src = "https://lichess1.org/assets/piece/cburnett/" + piece.color + piece.type.toUpperCase() + ".svg";
         b.append(img);
       }
       if ((!flipped && vc===0) || (flipped && vc===7)) {
