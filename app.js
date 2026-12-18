@@ -434,7 +434,8 @@
   $("hint-btn").addEventListener("click",toggleHint);
   $("restart-btn").addEventListener("click",restartCurrent);
   $("review-btn").addEventListener("click",startStudy);
-  $("flip-btn").addEventListener("click",() => {flipped = !flipped;render();});\n  $("engine-arrows-btn").addEventListener("click",() => {engineArrowsVisible=!engineArrowsVisible;render();});
+  $("flip-btn").addEventListener("click",() => {flipped = !flipped;render();});
+  $("engine-arrows-btn").addEventListener("click",() => {engineArrowsVisible=!engineArrowsVisible;render();});
   $("opening-select").addEventListener("change",startStudy);
   $("color-select").addEventListener("change",startStudy);
   document.querySelectorAll("[data-piece]").forEach(button => button.addEventListener("click",() => {
