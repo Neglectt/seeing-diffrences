@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827"><meta name="description" content="A friendly chess coach for learning, playing both sides, and understanding every move.">
+  <title>Chess Coach — Learn by playing</title>
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="#"><span class="brand-mark">♞</span> Chess Coach</a><span class="level">BEGINNER FRIENDLY</span></header>
+<main class="shell">
+  <section class="intro"><div><p class="eyebrow">YOUR PERSONAL CHESS TUTOR</p><h1>Play smarter.<br><em>Understand why.</em></h1><p class="sub">Make a move, get a clear explanation, and learn one idea at a time. Play either colour — or both.</p></div><div class="streak"><span>♟</span><div><strong>One move at a time</strong><small>Hints without the jargon</small></div></div></section>
+  <section class="workspace">
+    <div class="board-panel">
+      <div class="board-head"><div><span class="muted">TO MOVE</span><strong id="turn-label">White</strong></div><div class="engine-status" id="engine-status"><i></i> Coach ready</div></div>
+      <div id="board" class="board" role="grid" aria-label="Chess board"></div>
+      <div class="board-foot"><span id="position-label">Starting position</span><button id="flip-btn" class="quiet">↻ Flip board</button></div>
+    </div>
+    <aside class="coach-panel">
+      <div class="coach-title"><div class="coach-avatar">♞</div><div><strong>Your coach</strong><small>Here to help, not judge.</small></div></div>
+      <div class="coach-message"><span class="message-tag">MOVE EXPLANATION</span><h2 id="coach-heading">Let's play chess.</h2><p id="coach-text">Start by moving a pawn toward the centre. The four central squares are important because pieces placed there can influence more of the board.</p></div>
+      <div class="suggestion"><div class="suggestion-head"><span>COACH'S HINT</span><button id="hint-btn" class="text-btn">Show hint</button></div><p id="hint-text">Try clicking a white pawn, then a highlighted square.</p></div>
+      <div class="actions"><button id="undo-btn" class="secondary">↶ Undo</button><button id="new-btn" class="primary">New game</button></div>
+      <div class="engine-box"><div class="engine-heading"><span>ENGINE CHECK</span><span class="dot-label">Stockfish-powered lookup</span></div><p id="engine-text">After a move, the coach will look for a strong continuation when an analysis is available.</p></div>
+    </aside>
+  </section>
+  <section class="lower">
+    <div class="moves-card"><div class="section-head"><h3>Move history</h3><span id="move-count">0 moves</span></div><ol id="move-list" class="move-list"><li class="empty">Your moves will appear here.</li></ol></div>
+    <div class="learn-card"><span class="message-tag">A BEGINNER TIP</span><h3>Three simple opening goals</h3><ul><li><b>Control the centre.</b> Aim at the middle squares.</li><li><b>Develop your pieces.</b> Bring knights and bishops into the game.</li><li><b>Keep your king safe.</b> Castling usually helps.</li></ul></div>
+  </section>
+  <footer>Made for curious players. Engine suggestions are guidance — learn the ideas, not just the moves.</footer>
+</main>
+<div id="promotion" class="modal hidden"><div class="modal-card"><h3>Promote your pawn</h3><p>Choose a piece:</p><div class="promotion-options"><button data-piece="q">♕ Queen</button><button data-piece="r">♖ Rook</button><button data-piece="b">♗ Bishop</button><button data-piece="n">♘ Knight</button></div></div></div>
+</body></html>
