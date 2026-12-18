@@ -89,7 +89,7 @@
 
   let opening = openings[0], game = new Chess(), playerColor = "w", mode = "study";
   let stepIndex = 0, selected = null, legal = [], flipped = false, hintSquare = null;
-  let lastMove = null, pendingPromotion = null, engineMoves = [], engineRequestId = 0;
+  let lastMove = null, pendingPromotion = null, engineMoves = [], engineRequestId = 0, engineArrowsVisible = false;
 
   function parseUci(uci) {
     return {from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci.length>4?uci[4]:""};
@@ -146,12 +146,14 @@
     const arrows = [];
     if (stepIndex < opening.prepared.length) {
       const p = parseUci(opening.prepared[stepIndex].uci);
-      arrows.push({from:p.from,to:p.to,color:"#f2bd66",width:0.085});
+      arrows.push({from:p.from,to:p.to,color:"#e3a83e",width:0.035});
     }
-    const palette = ["#6ed8b3","#87adff","#d59bea"];
-    engineMoves.forEach((m,i) => {
-      if (i < 3 && !arrows.some(a => a.from === m.from && a.to === m.to)) arrows.push({from:m.from,to:m.to,color:palette[i],width:0.065});
-    });
+    if (engineArrowsVisible) {
+      const palette = ["#55cda5","#78a7f5","#bb8cdb"];
+      engineMoves.forEach((m,i) => {
+        if (i < 3 && !arrows.some(a => a.from === m.from && a.to === m.to)) arrows.push({from:m.from,to:m.to,color:palette[i],width:0.025});
+      });
+    }
     let defs = "<defs>";
     arrows.forEach((a,i) => {
       defs += '<marker id="arrowhead' + i + '" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 L5 2.5 L0 5 z" fill="' + a.color + '"/></marker>';
@@ -160,7 +162,9 @@
     let markup = defs;
     arrows.forEach((a,i) => {
       const s = squareDisplay(a.from), t = squareDisplay(a.to);
-      markup += '<line x1="' + s.x + '" y1="' + s.y + '" x2="' + t.x + '" y2="' + t.y + '" stroke="' + a.color + '" stroke-width="' + a.width + '" stroke-linecap="round" opacity=".92" marker-end="url(#arrowhead' + i + ')"/>';
+      const dx=t.x-s.x, dy=t.y-s.y, len=Math.hypot(dx,dy)||1, inset=.20;
+      const x1=s.x+dx/len*inset, y1=s.y+dy/len*inset, x2=t.x-dx/len*inset, y2=t.y-dy/len*inset;
+      markup += '<line x1="' + x1 + '" y1="' + y1 + '" x2="' + x2 + '" y2="' + y2 + '" stroke="' + a.color + '" stroke-width="' + a.width + '" stroke-linecap="round" opacity=".78" marker-end="url(#arrowhead' + i + ')"/>';
     });
     svg.innerHTML = markup;
   }
@@ -199,9 +203,12 @@
       if (lastMove && lastMove.to === sq) b.classList.add("last-to");
       if (piece) {
         const span = document.createElement("span");
-        span.className = "piece " + (piece.color==="w"?"white":"black");
-        span.textContent = ({wk:"♔",wq:"♕",wr:"♖",wb:"♗",wn:"♘",wp:"♙",bk:"♚",bq:"♛",br:"♜",bb:"♝",bn:"♞",bp:"♟"})[piece.color+piece.type];
-        b.append(span);
+        const img = document.createElement("img");
+        img.className = "piece";
+        img.alt = (piece.color==="w"?"White ":"Black ") + ({k:"king",q:"queen",r:"rook",b:"bishop",n:"knight",p:"pawn"})[piece.type];
+        img.draggable = false;
+        img.src = "https://chessboardjs.com/img/chesspieces/wikipedia/" + piece.color + piece.type.toUpperCase() + ".png";
+        b.append(img);
       }
       if ((!flipped && vc===0) || (flipped && vc===7)) {
         const rank = document.createElement("span"); rank.className = "coord"; rank.textContent = String(8-r); b.append(rank);
@@ -230,6 +237,9 @@
     $("engine-box").classList.toggle("hidden",mode !== "study");
     $("hint-box").classList.toggle("hidden",mode !== "practice");
     $("opening-idea").textContent = opening.idea;
+    $("engine-arrows-btn").classList.toggle("hidden",mode!=="study");
+    $("engine-arrows-btn").setAttribute("aria-pressed",String(engineArrowsVisible));
+    $("engine-arrows-btn").textContent = engineArrowsVisible ? "Hide engine arrows" : "Show engine arrows";
     renderArrows();
     if (mode === "study") renderLine();
   }
@@ -424,7 +434,7 @@
   $("hint-btn").addEventListener("click",toggleHint);
   $("restart-btn").addEventListener("click",restartCurrent);
   $("review-btn").addEventListener("click",startStudy);
-  $("flip-btn").addEventListener("click",() => {flipped = !flipped;render();});
+  $("flip-btn").addEventListener("click",() => {flipped = !flipped;render();});\n  $("engine-arrows-btn").addEventListener("click",() => {engineArrowsVisible=!engineArrowsVisible;render();});
   $("opening-select").addEventListener("change",startStudy);
   $("color-select").addEventListener("change",startStudy);
   document.querySelectorAll("[data-piece]").forEach(button => button.addEventListener("click",() => {
