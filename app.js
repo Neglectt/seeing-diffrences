@@ -92,7 +92,7 @@
   let lastMove = null, pendingPromotion = null, engineMoves = [], engineRequestId = 0;
 
   function parseUci(uci) {
-    return {from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci.length>4?uci[4]:"q"};
+    return {from:uci.slice(0,2),to:uci.slice(2,4),promotion:uci.length>4?uci[4]:""};
   }
   function prepareLines() {
     openings.forEach(item => {
@@ -102,7 +102,7 @@
         const uci = pair[0], parsed = parseUci(uci);
         const legalMove = test.moves({verbose:true}).find(m => m.from === parsed.from && m.to === parsed.to && (!parsed.promotion || m.promotion === parsed.promotion));
         if (!legalMove) throw new Error("Invalid lesson move " + uci + " in " + item.name);
-        const made = test.move({from:parsed.from,to:parsed.to,promotion:parsed.promotion});
+        const made = test.move({from:parsed.from,to:parsed.to,promotion:parsed.promotion || "q"});
         if (!made) throw new Error("Could not apply lesson move " + uci + " in " + item.name);
         item.prepared.push({uci:uci,san:made.san,explanation:pair[1],color:made.color});
       });
@@ -265,7 +265,7 @@
   }
   function applyUci(uci) {
     const p = parseUci(uci);
-    return game.move({from:p.from,to:p.to,promotion:p.promotion});
+    return game.move({from:p.from,to:p.to,promotion:p.promotion || "q"});
   }
   function nextStudy() {
     if (mode !== "study" || stepIndex >= opening.prepared.length) return;
@@ -337,7 +337,7 @@
           $("promotion").classList.remove("hidden");
           return;
         }
-        attemptMove(selected,sq,"q");
+        attemptMove(selected,sq,"");
         return;
       }
     }
